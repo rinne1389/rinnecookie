@@ -21,7 +21,7 @@ var startMyCustomMod = setInterval(function() {
                 );
                 achAll.pool = 'shadow';
 
-                var iconCheat = new Array(11, 2); // 青りんごアイコン（禁断の果実用）
+                var iconCheat = new Array(23, 2); // 青りんご・緑の果実アイコン（禁断の果実用）
                 var achCheat = new Game.Achievement(
                     '禁断の果実', 
                     'デバッグメニューを開き、禁断の力を実際に行使した。<q>開発者の権限は甘い蜜の味がする。</q>', 
@@ -63,3 +63,4 @@ var startMyCustomMod = setInterval(function() {
         });
     }
 }, 500);
+
