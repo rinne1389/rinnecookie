@@ -12,22 +12,26 @@ var startMyCustomMod = setInterval(function() {
                     }
                 }
 
-                // 2. 隠し実績の定義
-                var iconAll = new Array(10, 0); // 黄金の王冠アイコン（完全制覇用）
+                // 2. 隠し実績の定義（日本語モードでもセリフが消えないよう ddesc を直接指定）
+                var iconAll = new Array(10, 0);
+                var descAll = '他のすべての実績と隠し実績を完全に制覇した。<div class="line"></div><i style="color:#ccc;">「もう何も残っていない…データでも消せば？」</i>';
                 var achAll = new Game.Achievement(
                     '真の完全制覇', 
-                    '他のすべての実績と隠し実績を完全に制覇した。<q>もう何も残っていない…本当に？いまはまだ…ね</q>', 
+                    descAll, 
                     iconAll
                 );
                 achAll.pool = 'shadow';
+                achAll.ddesc = descAll; // 日本語表示用の説明文を強制セット
 
-                var iconCheat = new Array(23, 2); // 青りんご・緑の果実アイコン（禁断の果実用）
+                var iconCheat = new Array(23, 2);
+                var descCheat = 'デバッグメニューを開き、チートの力を実際に行使した。<div class="line"></div><i style="color:#ccc;">「毒リンゴを食べたようなものだよ、嘘つきめ」</i>';
                 var achCheat = new Game.Achievement(
                     '禁断の果実', 
-                    'デバッグメニューを開き、チートの力を実際に行使した。<q>毒リンゴを食べたようなものだよ、嘘つきめ</q>', 
+                    descCheat, 
                     iconCheat
                 );
                 achCheat.pool = 'shadow';
+                achCheat.ddesc = descCheat; // 日本語表示用の説明文を強制セット
 
                 // 3. チートボタンの使用を検知
                 var debugDiv = document.getElementById('debug');
@@ -47,7 +51,7 @@ var startMyCustomMod = setInterval(function() {
                     var allUnlocked = true;
                     for (var i in Game.Achievements) {
                         var a = Game.Achievements[i];
-                        if (a.name !== '真の完全制覇' && a.pool !== 'unused') {
+                        if (a.name !== '真の完全制覇' && (a.pool === '' || a.pool === 'shadow')) {
                             if (!a.won) {
                                 allUnlocked = false;
                                 break;
@@ -63,4 +67,3 @@ var startMyCustomMod = setInterval(function() {
         });
     }
 }, 500);
-
