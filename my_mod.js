@@ -92,7 +92,7 @@ var startMyCustomMod = setInterval(function() {
                     saves.push(now);
                     saves = saves.filter(function(t) { return now - t <= 10000; });
                     if (saves.length >= 5) Game.Win('優柔不断');
-                }
+}
                 document.addEventListener('click', function(e) {
                     if (e.isTrusted && e.target && e.target.closest('#menu')) {
                         var txt = e.target.textContent || '';
@@ -147,16 +147,20 @@ var startMyCustomMod = setInterval(function() {
                             var good = bank.goodsById[k];
                             var resting = bank.getRestingVal(k);
                             var cur = good.val;
-                            var prev = good.vals.length > 1 ? good.vals : cur;
+                            var prev = (good.vals && good.vals.length > 1) ? good.vals.at(1) : cur;
                             var max = bank.getGoodMaxStock(good);
 
+                            // 買い条件：基準値の50%以下で上昇に転じた時、または基準値の15%以下
                             if (good.stock < max && ((cur <= resting * 0.5 && cur > prev) || cur <= resting * 0.15)) {
                                 bank.buyGood(k, 10000);
-                            } else if (good.stock > 0 && ((cur >= resting * 0.95 && cur < prev) || cur >= resting * 1.5)) {
+                            } 
+                            // 売り条件：基準値の95%以上で下落に転じた時、または基準値の1.2倍以上
+                            else if (good.stock > 0 && ((cur >= resting * 0.95 && cur < prev) || cur >= resting * 1.2)) {
                                 bank.sellGood(k, 10000);
                             }
                         }
                     }
+
 
                     if (!Game.HasAchiev('破産寸前のミニマリスト') && Game.cookies < 0.001 && Game.BuildingsOwned > 0) Game.Win('破産寸前のミニマリスト');
                     if (!Game.HasAchiev('天邪鬼')) {
