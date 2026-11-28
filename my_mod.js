@@ -17,7 +17,7 @@ var startMyCustomMod = setInterval(function() {
                     return a;
                 }
 
-                // 隠し実績7種
+                // 隠し実績7種（ご指定のテキスト版）
                 addAch('完全制覇', '他のすべての実績と隠し実績を完全に制覇した。', 'もう何も残っていない…本当に？データでも消してみる？', 10, 0);
                 addAch('破滅の瞬間', '「完全制覇」を達成した状態で、セーブデータを全消去して終わりを見届けた。', 'すべてを無に帰すことこそが、最後の偉業だった。', 15, 5);
                 addAch('真の完全制覇', '「破滅の瞬間」を刻んだ世界で、再び全実績を制覇した。', '一度すべてを失い、再び頂点に立った真の支配者。', 10, 6);
@@ -26,7 +26,7 @@ var startMyCustomMod = setInterval(function() {
                 addAch('優柔不断', '10秒以内に5回以上セーブを実行した。', '本当に保存されたか、あと3回くらい確認しておこう。', 1, 7);
                 addAch('破産寸前のミニマリスト', '施設を所持した状態で、手持ちのクッキーをちょうど0枚にした。', '全財産を使い切るこの爽快感！気持ちいいぜ！！！', 0, 0);
 
-                // 正規解除を許可する内部メモリ（チートでは絶対にtrueにならない）
+                // 正規解除フラグ
                 var legitRuin = false;
                 var legitTrueComp = false;
 
@@ -46,7 +46,7 @@ var startMyCustomMod = setInterval(function() {
                     setTimeout(function() { ov.style.background = '#fff'; }, 200);
                     setTimeout(function() {
                         document.body.classList.remove('r-shake');
-                        ov.innerHTML = '<div style="text-align:center;font-family:Kavoon,serif;color:#222;padding:20px;"><div style="font-size:13px;letter-spacing:3px;color:#888;margin-bottom:10px;">SHADOW ACHIEVEMENT UNLOCKED</div><div style="background:#111;color:#fff;border:3px solid #d4af37;border-radius:8px;padding:24px;box-shadow:0 15px 35px rgba(0,0,0,0.3);margin-bottom:28px;"><div style="width:48px;height:48px;margin:0 auto 10px;background:url(img/icons.png) -720px -240px;"></div><div style="font-size:24px;font-weight:bold;color:#ffd700;margin-bottom:8px;">破滅の瞬間</div><div style="font-size:13px;color:#eee;margin-bottom:10px;">「完全制覇」を達成した状態で、セーブデータを全消去した。</div><div style="border-top:1px solid #444;padding-top:10px;font-size:12px;font-style:italic;color:#bbb;">「すべてを無に帰すことこそが、最後の偉業だった。」</div></div><button id="ruinGoBtn" style="background:#222;color:#fff;border:none;padding:12px 40px;font-size:18px;font-weight:bold;border-radius:4px;cursor:pointer;">はじめから</button></div>';
+                        ov.innerHTML = '<div style="text-align:center;font-family:Kavoon,serif;color:#222;padding:20px;"><div style="font-size:13px;letter-spacing:3px;color:#888;margin-bottom:10px;">SHADOW ACHIEVEMENT UNLOCKED</div><div style="background:#111;color:#fff;border:3px solid #d4af37;border-radius:8px;padding:24px;box-shadow:0 15px 35px rgba(0,0,0,0.3);margin-bottom:28px;"><div style="width:48px;height:48px;margin:0 auto 10px;background:url(img/icons.png) -720px -240px;"></div><div style="font-size:24px;font-weight:bold;color:#ffd700;margin-bottom:8px;">破滅の瞬間</div><div style="font-size:13px;color:#eee;margin-bottom:10px;">「完全制覇」を達成した状態で、セーブデータを全消去して終わりを見届けた。</div><div style="border-top:1px solid #444;padding-top:10px;font-size:12px;font-style:italic;color:#bbb;">「すべてを無に帰すことこそが、最後の偉業だった。」</div></div><button id="ruinGoBtn" style="background:#222;color:#fff;border:none;padding:12px 40px;font-size:18px;font-weight:bold;border-radius:4px;cursor:pointer;">はじめから</button></div>';
                         document.getElementById('ruinGoBtn').onclick = function() {
                             ov.remove();
                             done();
@@ -54,13 +54,21 @@ var startMyCustomMod = setInterval(function() {
                     }, 2400);
                 }
 
-                // 使い捨てチケット確認（リセット直後のみ正規フラグを立てて解除）
+                // リセット後の起動時に「破滅の瞬間」だけを正規付与して即セーブする
                 if (localStorage.getItem('CC_RuinMomentTicket') === 'true') {
                     localStorage.removeItem('CC_RuinMomentTicket');
                     legitRuin = true;
-                    setTimeout(function() { Game.Win('破滅の瞬間'); }, 800);
+                    setTimeout(function() {
+                        Game.Win('破滅の瞬間');
+                        Game.WriteSave();
+                    }, 500);
                 }
-                localStorage.removeItem('CC_RuinMomentUnlocked');
+
+                // セーブデータの読み込み時にフラグを復元
+                Game.registerHook('load', function() {
+                    if (Game.HasAchiev('破滅の瞬間')) legitRuin = true;
+                    if (Game.HasAchiev('真の完全制覇')) legitTrueComp = true;
+                });
 
                 // データ全消去フック
                 var origReset = Game.HardReset;
@@ -70,6 +78,7 @@ var startMyCustomMod = setInterval(function() {
                         if (typeof Game.ClosePrompt === 'function') Game.ClosePrompt();
                         playRuinScene(function() {
                             origReset.call(Game, 2);
+                            localStorage.removeItem(Game.SaveTo);
                             location.reload();
                         });
                         return;
@@ -97,7 +106,6 @@ var startMyCustomMod = setInterval(function() {
 
                 var lastG = Game.goldenClicks, lastM = Game.missedGoldenClicks;
                 Game.registerHook('logic', function() {
-                    // 【鉄壁ガード】正規の手順（legitRuin / legitTrueComp）を経ずにチート等で解除されたら毎フレーム即座に没収する
                     if (Game.Achievements['破滅の瞬間'].won && !legitRuin) {
                         Game.Achievements['破滅の瞬間'].won = 0;
                     }
