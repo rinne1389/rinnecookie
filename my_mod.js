@@ -19,12 +19,16 @@ var startMyCustomMod = setInterval(function() {
 
                 // 隠し実績7種
                 addAch('完全制覇', '他のすべての実績と隠し実績を完全に制覇した。', 'もう何も残っていない…本当に？データでも消してみる？', 10, 0);
-                addAch('破滅の瞬間', '「完全制覇」を達成した状態で、セーブデータを全消去してすべての終わりを見届けた。', 'すべてを無に帰すことこそが、最後の偉業だった。', 15, 5);
+                addAch('破滅の瞬間', '「完全制覇」を達成した状態で、セーブデータを全消去して終わりを見届けた。', 'すべてを無に帰すことこそが、最後の偉業だった。', 15, 5);
                 addAch('真の完全制覇', '「破滅の瞬間」を刻んだ世界で、再び全実績を制覇した。', '一度すべてを失い、再び頂点に立った真の支配者。', 10, 6);
                 addAch('禁断の果実', 'デバッグメニューを開き、チートの力を実際に行使した。', '毒リンゴを食べたようなものさ', 23, 2);
                 addAch('天邪鬼', '出現したゴールデンクッキーを1度もクリックせず5回連続で見逃した。', '光るものすべてが金とは限らないし、拾う義理もない。', 10, 14);
                 addAch('優柔不断', '10秒以内に5回以上セーブを実行した。', '本当に保存されたか、あと3回くらい確認しておこう。', 1, 7);
                 addAch('破産寸前のミニマリスト', '施設を所持した状態で、手持ちのクッキーをちょうど0枚にした。', '全財産を使い切るこの爽快感！気持ちいいぜ！！！', 0, 0);
+
+                // 正規解除を許可する内部メモリ（チートでは絶対にtrueにならない）
+                var legitRuin = false;
+                var legitTrueComp = false;
 
                 // 「破滅の瞬間」特別演出
                 function playRuinScene(done) {
@@ -50,12 +54,12 @@ var startMyCustomMod = setInterval(function() {
                     }, 2400);
                 }
 
-                // 使い捨てチケット方式（リセット直後の1回だけ解除してフラグは即削除）
+                // 使い捨てチケット確認（リセット直後のみ正規フラグを立てて解除）
                 if (localStorage.getItem('CC_RuinMomentTicket') === 'true') {
                     localStorage.removeItem('CC_RuinMomentTicket');
+                    legitRuin = true;
                     setTimeout(function() { Game.Win('破滅の瞬間'); }, 800);
                 }
-                // 古いテスト用フラグが残っていたらお掃除する
                 localStorage.removeItem('CC_RuinMomentUnlocked');
 
                 // データ全消去フック
@@ -73,7 +77,7 @@ var startMyCustomMod = setInterval(function() {
                     origReset.apply(this, arguments);
                 };
 
-                // イベント監視（人間が実際にマウスでデバッグボタンを押した時だけ反応）
+                // イベント監視
                 var dbg = document.getElementById('debug');
                 if (dbg) dbg.addEventListener('click', function(e) {
                     if (e.isTrusted && Game.sesame && e.target && (e.target.classList.contains('option') || e.target.tagName === 'A')) {
@@ -82,7 +86,7 @@ var startMyCustomMod = setInterval(function() {
                 });
 
                 var saves = new Array();
-                var ignoreFirstSave = true; // 起動直後の自動セーブは無視する
+                var ignoreFirstSave = true;
                 Game.registerHook('save', function() {
                     if (ignoreFirstSave) { ignoreFirstSave = false; return; }
                     var now = Date.now();
@@ -93,12 +97,14 @@ var startMyCustomMod = setInterval(function() {
 
                 var lastG = Game.goldenClicks, lastM = Game.missedGoldenClicks;
                 Game.registerHook('logic', function() {
-                    // チート（All achievements）による不正解除ガード
-                    if (Game.HasAchiev('破滅の瞬間') && Game.T < 10) {
+                    // 【鉄壁ガード】正規の手順（legitRuin / legitTrueComp）を経ずにチート等で解除されたら毎フレーム即座に没収する
+                    if (Game.Achievements['破滅の瞬間'].won && !legitRuin) {
                         Game.Achievements['破滅の瞬間'].won = 0;
                     }
+                    if (Game.Achievements['真の完全制覇'].won && !legitTrueComp) {
+                        Game.Achievements['真の完全制覇'].won = 0;
+                    }
 
-                    // 起動して3秒（90フレーム）経つまでは判定しない（読み込み時の誤爆防止）
                     if (Game.T < 90 || Game.T % 30 !== 0) return;
 
                     if (!Game.HasAchiev('破産寸前のミニマリスト') && Game.cookies === 0 && Game.BuildingsOwned > 0) Game.Win('破産寸前のミニマリスト');
@@ -118,16 +124,16 @@ var startMyCustomMod = setInterval(function() {
                     }
 
                     // 「真の完全制覇」判定
-                    if (Game.HasAchiev('真の完全制覇') && !Game.HasAchiev('破滅の瞬間')) {
-                        Game.Achievements['真の完全制覇'].won = 0;
-                    }
                     if (!Game.HasAchiev('真の完全制覇') && Game.HasAchiev('破滅の瞬間')) {
                         var ok2 = true;
                         for (var j in Game.Achievements) {
                             var b = Game.Achievements[j];
                             if (b.name !== '真の完全制覇' && (b.pool === '' || b.pool === 'shadow') && !b.won) { ok2 = false; break; }
                         }
-                        if (ok2) Game.Win('真の完全制覇');
+                        if (ok2) {
+                            legitTrueComp = true;
+                            Game.Win('真の完全制覇');
+                        }
                     }
                 });
             }
