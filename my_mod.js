@@ -16,7 +16,7 @@ var startMyCustomMod = setInterval(function() {
                 var iconAll = new Array(10, 0); // 黄金の王冠アイコン（完全制覇用）
                 var achAll = new Game.Achievement(
                     '真の完全制覇', 
-                    '他のすべての実績と隠し実績を完全に制覇した。<q>もう何も残っていない…本当に？</q>', 
+                    '他のすべての実績と隠し実績を完全に制覇した。<q>もう何も残っていない…本当に？いまはまだ…ね</q>', 
                     iconAll
                 );
                 achAll.pool = 'shadow';
@@ -24,7 +24,7 @@ var startMyCustomMod = setInterval(function() {
                 var iconCheat = new Array(23, 2); // 青りんご・緑の果実アイコン（禁断の果実用）
                 var achCheat = new Game.Achievement(
                     '禁断の果実', 
-                    'デバッグメニューを開き、禁断の力を実際に行使した。<q>開発者の権限は甘い蜜の味がする。</q>', 
+                    'デバッグメニューを開き、チートの力を実際に行使した。<q>毒リンゴを食べたようなものだよ、嘘つきめ</q>', 
                     iconCheat
                 );
                 achCheat.pool = 'shadow';
