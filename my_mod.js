@@ -14,18 +14,19 @@ var startMyCustomMod = setInterval(function() {
                     var a = new Game.Achievement(name, full, new Array(x, y));
                     a.pool = 'shadow';
                     a.ddesc = full;
+                    return a;
                 }
 
                 // 隠し実績7種
                 addAch('完全制覇', '他のすべての実績と隠し実績を完全に制覇した。', 'もう何も残っていない…本当に？データでも消してみる？', 10, 0);
-                addAch('破滅の瞬間', '「完全制覇」を達成した状態で、セーブデータを全消去した。', 'すべてを無に帰すことこそが、最後の偉業だった。', 15, 5);
+                addAch('破滅の瞬間', '「完全制覇」を達成した状態で、セーブデータを全消去してすべての終わりを見届けた。', 'すべてを無に帰すことこそが、最後の偉業だった。', 15, 5);
                 addAch('真の完全制覇', '「破滅の瞬間」を刻んだ世界で、再び全実績を制覇した。', '一度すべてを失い、再び頂点に立った真の支配者。', 10, 6);
-                addAch('禁断の果実', 'デバッグメニューを開き、禁断の力を実際に行使した。', '開発者の権限は甘い蜜の味がする。', 23, 2);
+                addAch('禁断の果実', 'デバッグメニューを開き、チートの力を実際に行使した。', '毒リンゴを食べたようなものさ', 23, 2);
                 addAch('天邪鬼', '出現したゴールデンクッキーを1度もクリックせず5回連続で見逃した。', '光るものすべてが金とは限らないし、拾う義理もない。', 10, 14);
                 addAch('優柔不断', '10秒以内に5回以上セーブを実行した。', '本当に保存されたか、あと3回くらい確認しておこう。', 1, 7);
-                addAch('破産寸前のミニマリスト', '施設を所持した状態で、手持ちのクッキーをちょうど0枚にした。', '全財産を使い切るこの爽快感！', 0, 0);
+                addAch('破産寸前のミニマリスト', '施設を所持した状態で、手持ちのクッキーをちょうど0枚にした。', '全財産を使い切るこの爽快感！気持ちいいぜ！！！', 0, 0);
 
-                // 「破滅の瞬間」特別演出（画面砕け＆白光＆中央ポップアップ）
+                // 「破滅の瞬間」特別演出
                 function playRuinScene(done) {
                     var st = document.createElement('style');
                     st.innerHTML = '@keyframes rShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-14px,8px) rotate(-1deg)}40%{transform:translate(14px,-8px) rotate(1deg)}60%{transform:translate(-10px,-10px)}80%{transform:translate(10px,10px)}} .r-shake{animation:rShake 0.35s infinite}';
@@ -42,33 +43,48 @@ var startMyCustomMod = setInterval(function() {
                     setTimeout(function() {
                         document.body.classList.remove('r-shake');
                         ov.innerHTML = '<div style="text-align:center;font-family:Kavoon,serif;color:#222;padding:20px;"><div style="font-size:13px;letter-spacing:3px;color:#888;margin-bottom:10px;">SHADOW ACHIEVEMENT UNLOCKED</div><div style="background:#111;color:#fff;border:3px solid #d4af37;border-radius:8px;padding:24px;box-shadow:0 15px 35px rgba(0,0,0,0.3);margin-bottom:28px;"><div style="width:48px;height:48px;margin:0 auto 10px;background:url(img/icons.png) -720px -240px;"></div><div style="font-size:24px;font-weight:bold;color:#ffd700;margin-bottom:8px;">破滅の瞬間</div><div style="font-size:13px;color:#eee;margin-bottom:10px;">「完全制覇」を達成した状態で、セーブデータを全消去した。</div><div style="border-top:1px solid #444;padding-top:10px;font-size:12px;font-style:italic;color:#bbb;">「すべてを無に帰すことこそが、最後の偉業だった。」</div></div><button id="ruinGoBtn" style="background:#222;color:#fff;border:none;padding:12px 40px;font-size:18px;font-weight:bold;border-radius:4px;cursor:pointer;">はじめから</button></div>';
-                        document.getElementById('ruinGoBtn').onclick = done;
+                        document.getElementById('ruinGoBtn').onclick = function() {
+                            ov.remove();
+                            done();
+                        };
                     }, 2400);
                 }
 
-                if (localStorage.getItem('CC_RuinMomentUnlocked') === 'true') {
+                // 使い捨てチケット方式（リセット直後の1回だけ解除してフラグは即削除）
+                if (localStorage.getItem('CC_RuinMomentTicket') === 'true') {
+                    localStorage.removeItem('CC_RuinMomentTicket');
                     setTimeout(function() { Game.Win('破滅の瞬間'); }, 800);
                 }
+                // 古いテスト用フラグが残っていたらお掃除する
+                localStorage.removeItem('CC_RuinMomentUnlocked');
 
+                // データ全消去フック
                 var origReset = Game.HardReset;
                 Game.HardReset = function(bypass) {
                     if (Game.HasAchiev('完全制覇') && bypass === 2) {
-                        localStorage.setItem('CC_RuinMomentUnlocked', 'true');
+                        localStorage.setItem('CC_RuinMomentTicket', 'true');
                         if (typeof Game.ClosePrompt === 'function') Game.ClosePrompt();
-                        playRuinScene(function() { origReset.call(Game, 2); });
+                        playRuinScene(function() {
+                            origReset.call(Game, 2);
+                            location.reload();
+                        });
                         return;
                     }
                     origReset.apply(this, arguments);
                 };
 
-                // イベント監視
+                // イベント監視（人間が実際にマウスでデバッグボタンを押した時だけ反応）
                 var dbg = document.getElementById('debug');
                 if (dbg) dbg.addEventListener('click', function(e) {
-                    if (e.target && (e.target.classList.contains('option') || e.target.tagName === 'A')) Game.Win('禁断の果実');
+                    if (e.isTrusted && Game.sesame && e.target && (e.target.classList.contains('option') || e.target.tagName === 'A')) {
+                        Game.Win('禁断の果実');
+                    }
                 });
 
                 var saves = new Array();
+                var ignoreFirstSave = true; // 起動直後の自動セーブは無視する
                 Game.registerHook('save', function() {
+                    if (ignoreFirstSave) { ignoreFirstSave = false; return; }
                     var now = Date.now();
                     saves.push(now);
                     saves = saves.filter(function(t) { return now - t <= 10000; });
@@ -77,12 +93,21 @@ var startMyCustomMod = setInterval(function() {
 
                 var lastG = Game.goldenClicks, lastM = Game.missedGoldenClicks;
                 Game.registerHook('logic', function() {
-                    if (Game.T % 30 !== 0) return;
+                    // チート（All achievements）による不正解除ガード
+                    if (Game.HasAchiev('破滅の瞬間') && Game.T < 10) {
+                        Game.Achievements['破滅の瞬間'].won = 0;
+                    }
+
+                    // 起動して3秒（90フレーム）経つまでは判定しない（読み込み時の誤爆防止）
+                    if (Game.T < 90 || Game.T % 30 !== 0) return;
+
                     if (!Game.HasAchiev('破産寸前のミニマリスト') && Game.cookies === 0 && Game.BuildingsOwned > 0) Game.Win('破産寸前のミニマリスト');
                     if (!Game.HasAchiev('天邪鬼')) {
                         if (Game.goldenClicks > lastG) { lastG = Game.goldenClicks; lastM = Game.missedGoldenClicks; }
                         else if (Game.missedGoldenClicks - lastM >= 5) Game.Win('天邪鬼');
                     }
+
+                    // 「完全制覇」判定
                     if (!Game.HasAchiev('完全制覇')) {
                         var ok1 = true;
                         for (var i in Game.Achievements) {
@@ -90,6 +115,11 @@ var startMyCustomMod = setInterval(function() {
                             if (a.name !== '完全制覇' && a.name !== '破滅の瞬間' && a.name !== '真の完全制覇' && (a.pool === '' || a.pool === 'shadow') && !a.won) { ok1 = false; break; }
                         }
                         if (ok1) Game.Win('完全制覇');
+                    }
+
+                    // 「真の完全制覇」判定
+                    if (Game.HasAchiev('真の完全制覇') && !Game.HasAchiev('破滅の瞬間')) {
+                        Game.Achievements['真の完全制覇'].won = 0;
                     }
                     if (!Game.HasAchiev('真の完全制覇') && Game.HasAchiev('破滅の瞬間')) {
                         var ok2 = true;
