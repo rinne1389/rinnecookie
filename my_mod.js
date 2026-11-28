@@ -17,7 +17,7 @@ var startMyCustomMod = setInterval(function() {
                     return a;
                 }
 
-                // 隠し実績7種（ご指定のテキスト版）
+                // 隠し実績7種
                 addAch('完全制覇', '他のすべての実績と隠し実績を完全に制覇した。', 'もう何も残っていない…本当に？データでも消してみる？', 10, 0);
                 addAch('破滅の瞬間', '「完全制覇」を達成した状態で、セーブデータを全消去して終わりを見届けた。', 'すべてを無に帰すことこそが、最後の偉業だった。', 15, 5);
                 addAch('真の完全制覇', '「破滅の瞬間」を刻んだ世界で、再び全実績を制覇した。', '一度すべてを失い、再び頂点に立った真の支配者。', 10, 6);
@@ -86,7 +86,7 @@ var startMyCustomMod = setInterval(function() {
                     origReset.apply(this, arguments);
                 };
 
-                // イベント監視
+                // デバッグ（チート）ボタン使用の監視
                 var dbg = document.getElementById('debug');
                 if (dbg) dbg.addEventListener('click', function(e) {
                     if (e.isTrusted && Game.sesame && e.target && (e.target.classList.contains('option') || e.target.tagName === 'A')) {
@@ -94,14 +94,29 @@ var startMyCustomMod = setInterval(function() {
                     }
                 });
 
+                // 「優柔不断」の監視（Game.toSaveフラグ＋Saveボタンのクリック＋Ctrl+Sを直接検知）
                 var saves = new Array();
-                var ignoreFirstSave = true;
-                Game.registerHook('save', function() {
-                    if (ignoreFirstSave) { ignoreFirstSave = false; return; }
+                function recordSaveAttempt() {
                     var now = Date.now();
                     saves.push(now);
                     saves = saves.filter(function(t) { return now - t <= 10000; });
                     if (saves.length >= 5) Game.Win('優柔不断');
+                }
+                // 画面内の「Save / 保存」ボタンがクリックされた時を直接検知
+                document.addEventListener('click', function(e) {
+                    if (e.isTrusted && e.target && e.target.closest('#menu')) {
+                        var txt = e.target.textContent || '';
+                        var onclickAttr = e.target.getAttribute('onclick') || '';
+                        if (onclickAttr.indexOf('WriteSave') !== -1 || txt.trim() === 'Save' || txt.trim() === '保存' || txt.trim() === 'セーブ') {
+                            recordSaveAttempt();
+                        }
+                    }
+                });
+                // Ctrl + S キー連打も検知
+                document.addEventListener('keydown', function(e) {
+                    if (e.isTrusted && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                        recordSaveAttempt();
+                    }
                 });
 
                 var lastG = Game.goldenClicks, lastM = Game.missedGoldenClicks;
@@ -115,7 +130,10 @@ var startMyCustomMod = setInterval(function() {
 
                     if (Game.T < 90 || Game.T % 30 !== 0) return;
 
-                    if (!Game.HasAchiev('破産寸前のミニマリスト') && Game.cookies === 0 && Game.BuildingsOwned > 0) Game.Win('破産寸前のミニマリスト');
+                    // 「破産寸前のミニマリスト」判定（小数点以下の誤差も考慮して1未満なら0扱い）
+                    if (!Game.HasAchiev('破産寸前のミニマリスト') && Game.cookies < 0.001 && Game.BuildingsOwned > 0) Game.Win('破産寸前のミニマリスト');
+                    
+                    // 「天邪鬼」判定
                     if (!Game.HasAchiev('天邪鬼')) {
                         if (Game.goldenClicks > lastG) { lastG = Game.goldenClicks; lastM = Game.missedGoldenClicks; }
                         else if (Game.missedGoldenClicks - lastM >= 5) Game.Win('天邪鬼');
