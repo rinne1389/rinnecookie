@@ -15,11 +15,12 @@ var checkGameReady = setInterval(function() {
                     { name: '真の完全制覇', desc: '「破滅の瞬間」を含む、文字通りすべての実績を解除する。<q>もう何も思い残すことはない。</q>', icon: [18, 5] }
                 ];
 
-                for (var idx = 0; idx < newAchievs.length; idx++) {
+                                for (var idx = 0; idx < newAchievs.length; idx++) {
                     var item = newAchievs[idx];
                     if (!Game.Achievements[item.name]) {
                         var a = new Game.Achievement(item.name, item.desc, item.icon);
                         a.pool = 'shadow';
+                        a.ddesc = item.desc; // ← この1行を追加！（日本語環境でも<q>コメントを強制表示）
                     }
                 }
 
