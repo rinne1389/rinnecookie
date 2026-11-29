@@ -5,13 +5,13 @@ var checkGameReady = setInterval(function() {
         Game.registerMod("customExpansionMod", {
             init: function() {
                 var newAchievs = [
-                    { name: '禁断の果実', desc: 'デバッグメニューの禁断の力に触れる。<q>見てはいけないものを見てしまった。</q>', icon: [10, 6] },
-                    { name: '優柔不断', desc: '10秒以内に5回以上セーブする。<q>本当に保存されたか不安で仕方ない。</q>', icon: [11, 6] },
-                    { name: '破産寸前のミニマリスト', desc: '施設を1つ以上所有した状態で、所持クッキーをほぼ0にする。<q>明日食べるクッキーすら残っていない。</q>', icon: [1, 7] },
-                    { name: '天邪鬼', desc: '黄金のクッキーを1枚もクリックせず、5回連続で見逃す。<q>あえて取らない美学。</q>', icon: [23, 6] },
-                    { name: '破滅の瞬間', desc: 'コンソールから禁断の呪文（Game.RuinTheFun）を唱える。<q>すべてを手に入れ、すべてを失った。</q>', icon: [10, 6] },
-                    { name: '完全制覇', desc: '特殊な隠し実績を除く、すべての通常実績・隠し実績を解除する。<q>クッキーの神に近づいた。</q>', icon: [17, 5] },
-                    { name: '真の完全制覇', desc: '「破滅の瞬間」を含む、文字通りすべての実績を解除する。<q>もう何も思い残すことはない。</q>', icon: [18, 5] }
+                    { name: '禁断の果実', desc: 'デバッグメニューの禁断の力に触れる。<q>見てはいけないものを見てしまった。</q>', icon: },
+                    { name: '優柔不断', desc: '10秒以内に5回以上セーブする。<q>本当に保存されたか不安で仕方ない。</q>', icon: },
+                    { name: '破産寸前のミニマリスト', desc: '施設を1つ以上所有した状態で、所持クッキーをほぼ0にする。<q>明日食べるクッキーすら残っていない。</q>', icon: },
+                    { name: '天邪鬼', desc: '黄金のクッキーを1枚もクリックせず、5回連続で見逃す。<q>あえて取らない美学。</q>', icon: },
+                    { name: '破滅の瞬間', desc: 'コンソールから禁断の呪文（Game.RuinTheFun）を唱える。<q>すべてを手に入れ、すべてを失った。</q>', icon: },
+                    { name: '完全制覇', desc: '特殊な隠し実績を除く、すべての通常実績・隠し実績を解除する。<q>クッキーの神に近づいた。</q>', icon: },
+                    { name: '真の完全制覇', desc: '「破滅の瞬間」を含む、文字通りすべての実績を解除する。<q>もう何も思い残すことはない。</q>', icon: }
                 ];
 
                 var customDescMap = {};
@@ -42,7 +42,6 @@ var checkGameReady = setInterval(function() {
                     return origWin.apply(this, arguments);
                 };
 
-                // 不正解除防止用フラグ＆永続保存用キャッシュ
                 var legitRuin = false;
                 var legitTrueComp = false;
                 var unlockedCache = {};
@@ -51,13 +50,12 @@ var checkGameReady = setInterval(function() {
                     if (unlockedCache[name] || Game.HasAchiev(name)) return;
                     unlockedCache[name] = true;
                     Game.Win(name);
-                    Game.WriteSave(); // 解除した瞬間に即座にセーブへ書き込み
+                    Game.WriteSave();
                 }
 
                 var lastG = Game.goldenClicks;
                 var lastM = Game.missedGoldenClicks;
 
-                // データ消去（Wipe save）時のみ完全にリセット
                 Game.registerHook('reset', function(hard) {
                     if (hard) {
                         unlockedCache = {};
@@ -68,15 +66,16 @@ var checkGameReady = setInterval(function() {
                     }
                 });
 
-                // Game.RuinTheFun の正規実行のみ許可
+                // Game.RuinTheFun の実行時に「破滅の瞬間」だけを確実に許可・保存する
                 var origRuin = Game.RuinTheFun;
                 Game.RuinTheFun = function(silent) {
                     legitRuin = true;
+                    unlockedCache['破滅の瞬間'] = true;
                     origRuin.apply(this, arguments);
-                    safeWin('破滅の瞬間');
+                    Game.Win('破滅の瞬間');
+                    Game.WriteSave();
                 };
 
-                // 外部のsave/load関数からアクセスできるように参照を保持
                 this.getSaveData = function() {
                     var wonList = [];
                     for (var name in customDescMap) {
@@ -86,8 +85,8 @@ var checkGameReady = setInterval(function() {
                     }
                     return JSON.stringify({
                         won: wonList,
-                        ruin: legitRuin,
-                        trueComp: legitTrueComp
+                        ruin: legitRuin || !!unlockedCache['破滅の瞬間'],
+                        trueComp: legitTrueComp || !!unlockedCache['真の完全制覇']
                     });
                 };
 
@@ -107,6 +106,8 @@ var checkGameReady = setInterval(function() {
                                 for (var i = 0; i < data.won.length; i++) {
                                     var aName = data.won[i];
                                     unlockedCache[aName] = true;
+                                    if (aName === '破滅の瞬間') legitRuin = true;
+                                    if (aName === '真の完全制覇') legitTrueComp = true;
                                     if (Game.Achievements[aName]) {
                                         Game.Achievements[aName].won = 1;
                                         Game.Achievements[aName].ddesc = customDescMap[aName] || Game.Achievements[aName].ddesc;
