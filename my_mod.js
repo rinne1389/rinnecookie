@@ -14,7 +14,6 @@ var checkGameReady = setInterval(function() {
                     { name: '真の完全制覇', desc: '「破滅の瞬間」を含む、文字通りすべての実績を解除する。<q>もう何も思い残すことはない。</q>', icon: [18, 5] }
                 ];
 
-                // 実績名をキーにした高速検索マップを作成
                 var customDescMap = {};
                 for (var idx = 0; idx < newAchievs.length; idx++) {
                     var item = newAchievs[idx];
@@ -26,7 +25,7 @@ var checkGameReady = setInterval(function() {
                     Game.Achievements[item.name].ddesc = item.desc;
                 }
 
-                // 日本語ローカライズによる<q>コメント消去を防ぐため、ツールチップ生成直前にddescを強制復元
+                // ツールチップと解除ポップアップで<q>コメントが消えるのを防ぐ
                 var origCrateTooltip = Game.crateTooltip;
                 Game.crateTooltip = function(me, context) {
                     if (me && me.name && customDescMap[me.name]) {
@@ -35,7 +34,6 @@ var checkGameReady = setInterval(function() {
                     return origCrateTooltip.apply(this, arguments);
                 };
 
-                // 解除ポップアップでもコメントが消えないよう保護
                 var origWin = Game.Win;
                 Game.Win = function(what) {
                     if (typeof what === 'string' && customDescMap[what] && Game.Achievements[what]) {
@@ -44,7 +42,7 @@ var checkGameReady = setInterval(function() {
                     return origWin.apply(this, arguments);
                 };
 
-                // 不正解除防止用フラグ＆重複解除防止キャッシュ
+                // 不正解除防止用フラグ＆永続保存用キャッシュ
                 var legitRuin = false;
                 var legitTrueComp = false;
                 var unlockedCache = {};
@@ -53,12 +51,13 @@ var checkGameReady = setInterval(function() {
                     if (unlockedCache[name] || Game.HasAchiev(name)) return;
                     unlockedCache[name] = true;
                     Game.Win(name);
+                    Game.WriteSave(); // 解除した瞬間に即座にセーブへ書き込み
                 }
 
-                // セーブロード・データ消去（Wipe save）時に内部状態を正しく同期
                 var lastG = Game.goldenClicks;
                 var lastM = Game.missedGoldenClicks;
 
+                // データ消去（Wipe save）時のみ完全にリセット
                 Game.registerHook('reset', function(hard) {
                     if (hard) {
                         unlockedCache = {};
@@ -69,26 +68,55 @@ var checkGameReady = setInterval(function() {
                     }
                 });
 
-                Game.registerHook('load', function() {
-                    unlockedCache = {};
-                    lastG = Game.goldenClicks;
-                    lastM = Game.missedGoldenClicks;
-                    legitRuin = !!Game.HasAchiev('破滅の瞬間');
-                    legitTrueComp = !!Game.HasAchiev('真の完全制覇');
-                    for (var k in customDescMap) {
-                        if (Game.Achievements[k]) {
-                            Game.Achievements[k].ddesc = customDescMap[k];
-                            if (Game.Achievements[k].won) unlockedCache[k] = true;
-                        }
-                    }
-                });
-
                 // Game.RuinTheFun の正規実行のみ許可
                 var origRuin = Game.RuinTheFun;
                 Game.RuinTheFun = function(silent) {
                     legitRuin = true;
                     origRuin.apply(this, arguments);
                     safeWin('破滅の瞬間');
+                };
+
+                // 外部のsave/load関数からアクセスできるように参照を保持
+                this.getSaveData = function() {
+                    var wonList = [];
+                    for (var name in customDescMap) {
+                        if (unlockedCache[name] || (Game.Achievements[name] && Game.Achievements[name].won)) {
+                            wonList.push(name);
+                        }
+                    }
+                    return JSON.stringify({
+                        won: wonList,
+                        ruin: legitRuin,
+                        trueComp: legitTrueComp
+                    });
+                };
+
+                this.loadSaveData = function(str) {
+                    unlockedCache = {};
+                    legitRuin = false;
+                    legitTrueComp = false;
+                    lastG = Game.goldenClicks;
+                    lastM = Game.missedGoldenClicks;
+
+                    if (str) {
+                        try {
+                            var data = JSON.parse(str);
+                            legitRuin = !!data.ruin;
+                            legitTrueComp = !!data.trueComp;
+                            if (Array.isArray(data.won)) {
+                                for (var i = 0; i < data.won.length; i++) {
+                                    var aName = data.won[i];
+                                    unlockedCache[aName] = true;
+                                    if (Game.Achievements[aName]) {
+                                        Game.Achievements[aName].won = 1;
+                                        Game.Achievements[aName].ddesc = customDescMap[aName] || Game.Achievements[aName].ddesc;
+                                    }
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                    Game.recalculateGains = 1;
+                    if (Game.onMenu === 'stats') Game.UpdateMenu();
                 };
                 // 優柔不断（10秒以内に5回手動セーブ）
                 var saves = [];
@@ -152,17 +180,16 @@ var checkGameReady = setInterval(function() {
                     }
                 }
 
-                // メインロジック監視（毎フレーム軽量チェック＋1秒ごとの判定）
+                // メインロジック監視
                 Game.registerHook('logic', function() {
-                    // チートによる不正解除を即座に無効化
-                    if (Game.Achievements['破滅の瞬間'] && Game.Achievements['破滅の瞬間'].won && !legitRuin) {
+                    // チートによる不正解除を無効化
+                    if (Game.Achievements['破滅の瞬間'] && Game.Achievements['破滅の瞬間'].won && !legitRuin && !unlockedCache['破滅の瞬間']) {
                         Game.Achievements['破滅の瞬間'].won = 0;
                     }
-                    if (Game.Achievements['真の完全制覇'] && Game.Achievements['真の完全制覇'].won && !legitTrueComp) {
+                    if (Game.Achievements['真の完全制覇'] && Game.Achievements['真の完全制覇'].won && !legitTrueComp && !unlockedCache['真の完全制覇']) {
                         Game.Achievements['真の完全制覇'].won = 0;
                     }
 
-                    // 起動直後（3秒未満）や1秒間隔以外のフレームはスキップ
                     if (Game.T < 90 || Game.T % 30 !== 0) return;
 
                     // 株式自動売買（vals[1]が1分前の価格）
@@ -184,12 +211,12 @@ var checkGameReady = setInterval(function() {
                         }
                     }
 
-                    // 破産寸前のミニマリスト（転生画面中の誤爆防止）
+                    // 破産寸前のミニマリスト
                     if (!Game.OnAscend && Game.cookies < 0.001 && Game.BuildingsOwned > 0) {
                         safeWin('破産寸前のミニマリスト');
                     }
 
-                    // 天邪鬼（黄金クッキー5連続見逃し）
+                    // 天邪鬼
                     if (!unlockedCache['天邪鬼'] && !Game.HasAchiev('天邪鬼')) {
                         if (Game.goldenClicks > lastG) {
                             lastG = Game.goldenClicks;
@@ -228,6 +255,13 @@ var checkGameReady = setInterval(function() {
                         }
                     }
                 });
+            },
+            // クッキークリッカー公式のModセーブ・ロード機能（これでリロードしても絶対に消えなくなる）
+            save: function() {
+                return this.getSaveData ? this.getSaveData() : '';
+            },
+            load: function(str) {
+                if (this.loadSaveData) this.loadSaveData(str);
             }
         });
     }
