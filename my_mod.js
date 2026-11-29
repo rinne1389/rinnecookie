@@ -33,14 +33,21 @@ var checkGameReady = setInterval(function() {
                     }
                     return origCrateTooltip.apply(this, arguments);
                 };
-
-                var origWin = Game.Win;
-                Game.Win = function(what) {
-                    if (typeof what === 'string' && customDescMap[what] && Game.Achievements[what]) {
-                        Game.Achievements[what].ddesc = customDescMap[what];
+                                // Game.RuinTheFun の実行時に「破滅の瞬間」を100%確実に解除・ポップアップ表示する
+                var origRuin = Game.RuinTheFun;
+                Game.RuinTheFun = function(silent) {
+                    legitRuin = true;
+                    unlockedCache['破滅の瞬間'] = true;
+                    origRuin.apply(this, arguments);
+                    
+                    // origRuinが勝手にwon=1にしてしまうため、一度0に戻してから正規にGame.Winを呼ぶ
+                    if (Game.Achievements['破滅の瞬間']) {
+                        Game.Achievements['破滅の瞬間'].won = 0;
+                        Game.Win('破滅の瞬間');
+                        Game.WriteSave();
                     }
-                    return origWin.apply(this, arguments);
                 };
+
 
                 var legitRuin = false;
                 var legitTrueComp = false;
