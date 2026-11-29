@@ -3,7 +3,7 @@ var checkGameReady = setInterval(function() {
         clearInterval(checkGameReady);
 
         // 夜神総一郎
-        var SECRET_PASS = 'cookie123';
+        var SECRET_PASS = '死神はりんごしか食べない';
         var SAVE_KEY = 'CookieClicker_ForbiddenFruit_v1';
 
         var isUnlocked = false;
