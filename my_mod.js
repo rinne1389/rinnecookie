@@ -5,13 +5,13 @@ var checkGameReady = setInterval(function() {
         Game.registerMod("customExpansionMod", {
             init: function() {
                 var newAchievs = [
-                    { name: '禁断の果実', desc: 'デバッグメニューの禁断の力に触れる。<q>見てはいけないものを見てしまった。</q>', icon: },
-                    { name: '優柔不断', desc: '10秒以内に5回以上セーブする。<q>本当に保存されたか不安で仕方ない。</q>', icon: },
-                    { name: '破産寸前のミニマリスト', desc: '施設を1つ以上所有した状態で、所持クッキーをほぼ0にする。<q>明日食べるクッキーすら残っていない。</q>', icon: },
-                    { name: '天邪鬼', desc: '黄金のクッキーを1枚もクリックせず、5回連続で見逃す。<q>あえて取らない美学。</q>', icon: },
-                    { name: '破滅の瞬間', desc: 'コンソールから禁断の呪文（Game.RuinTheFun）を唱える。<q>すべてを手に入れ、すべてを失った。</q>', icon: },
-                    { name: '完全制覇', desc: '特殊な隠し実績を除く、すべての通常実績・隠し実績を解除する。<q>クッキーの神に近づいた。</q>', icon: },
-                    { name: '真の完全制覇', desc: '「破滅の瞬間」を含む、文字通りすべての実績を解除する。<q>もう何も思い残すことはない。</q>', icon: }
+                    { name: '禁断の果実', desc: 'デバッグメニューの禁断の力に触れる。<q>見てはいけないものを見てしまった。</q>', icon: new Array(10, 6) },
+                    { name: '優柔不断', desc: '10秒以内に5回以上セーブする。<q>本当に保存されたか不安で仕方ない。</q>', icon: new Array(11, 6) },
+                    { name: '破産寸前のミニマリスト', desc: '施設を1つ以上所有した状態で、所持クッキーをほぼ0にする。<q>明日食べるクッキーすら残っていない。</q>', icon: new Array(1, 7) },
+                    { name: '天邪鬼', desc: '黄金のクッキーを1枚もクリックせず、5回連続で見逃す。<q>あえて取らない美学。</q>', icon: new Array(23, 6) },
+                    { name: '破滅の瞬間', desc: 'コンソールから禁断の呪文（Game.RuinTheFun）を唱える。<q>すべてを手に入れ、すべてを失った。</q>', icon: new Array(10, 6) },
+                    { name: '完全制覇', desc: '特殊な隠し実績を除く、すべての通常実績・隠し実績を解除する。<q>クッキーの神に近づいた。</q>', icon: new Array(17, 5) },
+                    { name: '真の完全制覇', desc: '「破滅の瞬間」を含む、文字通りすべての実績を解除する。<q>もう何も思い残すことはない。</q>', icon: new Array(18, 5) }
                 ];
 
                 var customDescMap = {};
@@ -40,7 +40,6 @@ var checkGameReady = setInterval(function() {
                     }
                     return origWin.apply(this, arguments);
                 };
-
                 var legitRuin = false;
                 var legitTrueComp = false;
                 var unlockedCache = {};
