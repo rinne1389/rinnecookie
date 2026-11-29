@@ -260,18 +260,26 @@ var checkGameReady = setInterval(function() {
                 }
                 if (ok1) safeWin('完全制覇');
             }
-
-            // 真の完全制覇
-            if (!unlockedCache['真の完全制覇'] && !Game.HasAchiev('真の完全制覇') && Game.HasAchiev('破滅の瞬間')) {
-                var ok2 = true;
-                for (var j in Game.Achievements) {
-                    var b = Game.Achievements[j];
-                    if (b.name !== '真の完全制覇' && (b.pool === '' || b.pool === 'shadow') && !b.won) {
-                        ok2 = false;
+            // 完全制覇（通常実績100% ＋ 自作隠し実績4種をすべて解除）
+            if (!unlockedCache['完全制覇'] && !Game.HasAchiev('完全制覇')) {
+                var customBasics = ['禁断の果実', '優柔不断', '破産寸前のミニマリスト', '天邪鬼'];
+                var hasAllCustom = true;
+                for (var c = 0; c < customBasics.length; c++) {
+                    if (!Game.HasAchiev(customBasics[c]) && !unlockedCache[customBasics[c]]) {
+                        hasAllCustom = false;
                         break;
                     }
                 }
-                if (ok2) {
+                if (hasAllCustom && Game.AchievementsOwned >= Game.AchievementsTotal) {
+                    safeWin('完全制覇');
+                }
+            }
+
+            // 真の完全制覇（「完全制覇」＋「破滅の瞬間」を解除）
+            if (!unlockedCache['真の完全制覇'] && !Game.HasAchiev('真の完全制覇')) {
+                var hasComp = Game.HasAchiev('完全制覇') || !!unlockedCache['完全制覇'];
+                var hasRuin = Game.HasAchiev('破滅の瞬間') || !!unlockedCache['破滅の瞬間'];
+                if (hasComp && hasRuin) {
                     legitTrueComp = true;
                     safeWin('真の完全制覇');
                 }
