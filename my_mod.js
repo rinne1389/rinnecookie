@@ -11,7 +11,7 @@ var checkGameReady = setInterval(function() {
 
         // 1. 実績新世界の神
         var achievName = '新世界の神';
-        var achievDesc = 'ＤＥＡＴＨ ＮＯＴＥの禁断の力に触れる。<q>ノートを使った人間が天国や地獄に行けると思うなよ</q>';
+        var achievDesc = 'ＤＥＡＴＨ ＮＯＴＥで犯罪者を裁く。<q>ノートを使った人間が天国や地獄に行けると思うなよ</q>';
         if (!Game.Achievements[achievName]) {
             var a = new Game.Achievement(achievName, achievDesc, new Array(10, 6));
             a.pool = 'shadow';
