@@ -3702,18 +3702,20 @@ STOP THE FANCY
 
 </div>
 	<script>
-// --- チート対策：3回でロック＆セーブデータ初期化システム（確実動作版） ---
+// --- チート対策：3回でロック＆セーブデータ初期化システム（再ロック防止版） ---
 (function() {
     // ★ここに解除コード（パスワード）を設定してください★
-    const UNLOCK_CODE = "2003514";
+    const UNLOCK_CODE = "simotuki5142003";
 
     let cheatCount = parseInt(localStorage.getItem('cc_anti_cheat_count') || '0', 10);
     let isLocked = localStorage.getItem('cc_anti_cheat_locked') === 'true';
+    let isUnlocking = false; // 解除処理中フラグ
 
     function wipeSaveData() {
-        localStorage.removeItem('CookieClickerGame');
-        localStorage.removeItem('CookieClickerGameBeta');
+        // クッキークリッカーの自動セーブ機能を無効化して上書きを防ぐ
         if (typeof Game !== 'undefined') {
+            Game.WriteSave = function() {};
+            Game.SaveTo = "";
             Game.cookies = 0;
             Game.cookiesEarned = 0;
             Game.cookiesReset = 0;
@@ -3726,9 +3728,13 @@ STOP THE FANCY
                 }
             }
         }
+        // ブラウザのセーブデータを完全に削除
+        localStorage.removeItem('CookieClickerGame');
+        localStorage.removeItem('CookieClickerGameBeta');
     }
 
     function lockGameScreen() {
+        if (isUnlocking) return;
         wipeSaveData();
         localStorage.setItem('cc_anti_cheat_locked', 'true');
         
@@ -3752,11 +3758,18 @@ STOP THE FANCY
         function tryUnlock() {
             const inputVal = document.getElementById('unlock-code-input').value;
             if (inputVal === UNLOCK_CODE) {
+                isUnlocking = true; // 監視ループを完全停止
+                isLocked = false;
+                cheatCount = 0;
+
+                // ストレージを完全にクリアしてからフラグを0に戻す
+                localStorage.clear();
                 localStorage.setItem('cc_anti_cheat_count', '0');
                 localStorage.setItem('cc_anti_cheat_locked', 'false');
-                wipeSaveData();
+
                 alert('ロックを解除しました。データは初期化されています。');
-                location.reload();
+                // キャッシュを使わずクリーンな状態で再読み込み
+                window.location.href = window.location.pathname;
             } else {
                 document.getElementById('unlock-error-msg').innerText = '解除コードが違います。';
             }
@@ -3774,7 +3787,7 @@ STOP THE FANCY
     }
 
     function handleCheatDetected(reason) {
-        if (isLocked) return;
+        if (isLocked || isUnlocking) return;
 
         cheatCount++;
         localStorage.setItem('cc_anti_cheat_count', cheatCount.toString());
@@ -3797,9 +3810,8 @@ STOP THE FANCY
     let safeEarned = 0;
     let isInitialized = false;
 
-    // 0.2秒ごとに常に監視するループ（Game.readyに依存しない）
     setInterval(function() {
-        if (typeof Game === 'undefined') return;
+        if (isUnlocking || typeof Game === 'undefined') return;
 
         if (isLocked) {
             wipeSaveData();
@@ -3807,7 +3819,7 @@ STOP THE FANCY
             return;
         }
 
-        // 1. Game.Earn（チート関数）が本物なら毎フレーム罠に上書きし続ける
+        // 1. Game.Earn（チート関数）の上書き
         if (typeof Game.Earn === 'function' && !Game.Earn.isAntiCheat) {
             Game.Earn = function(howmuch) {
                 handleCheatDetected('不正な関数（Game.Earn）の実行');
@@ -3816,7 +3828,7 @@ STOP THE FANCY
             Game.Earn.isAntiCheat = true;
         }
 
-        // 初回起動時のクッキー数を基準として記録（セーブデータ読み込み時の誤検知防止）
+        // 初回起動時の基準値記録
         if (!isInitialized) {
             if (Game.cookies > 0 || Game.T > 10) {
                 safeCookies = Game.cookies;
