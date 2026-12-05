@@ -3702,7 +3702,7 @@ STOP THE FANCY
 
 </div>
 <script>
-// --- チート対策：3回でロック＆セーブデータ初期化システム（誤検知完全防止版） ---
+// --- チート対策：3回でロック＆セーブデータ初期化システム（ロード誤検知防止版） ---
 (function() {
     // ★ここに解除コード（パスワード）を設定してください★
     const UNLOCK_CODE = "1234";
@@ -3717,8 +3717,7 @@ STOP THE FANCY
     let isLocked = localStorage.getItem('cc_anti_cheat_locked') === 'true';
     let safeCookies = null;
     let safeEarned = null;
-    // ページ読み込みから最初の8秒間はゲーム本体のロード待ちとして判定を完全に休止
-    let readyTime = Date.now() + 8000;
+    let pauseUntil = Date.now() + 8000; // ロード中の監視休止タイマー
 
     function lockGameScreen() {
         localStorage.setItem('cc_anti_cheat_locked', 'true');
@@ -3793,11 +3792,21 @@ STOP THE FANCY
             return;
         }
 
-        // Game.Earn（チート関数）の無効化だけは起動直後から有効にする
+        // セーブデータ読み込み（LoadSave）が実行された瞬間は3秒間監視を休止して基準値をリセット
+        if (typeof Game.LoadSave === 'function' && !Game.LoadSave.isHooked) {
+            const originalLoadSave = Game.LoadSave;
+            Game.LoadSave = function(data) {
+                pauseUntil = Date.now() + 3000;
+                safeCookies = null;
+                return originalLoadSave.apply(this, arguments);
+            };
+            Game.LoadSave.isHooked = true;
+        }
+
+        // Game.Earn（チート関数）の上書き
         if (typeof Game.Earn === 'function' && !Game.Earn.isAntiCheat) {
             Game.Earn = function(howmuch) {
-                // 起動ロード中の内部呼び出しは無視し、ユーザーの操作後のみ検知
-                if (Date.now() > readyTime) {
+                if (Date.now() > pauseUntil) {
                     handleCheatDetected('不正な関数（Game.Earn）の実行');
                 }
                 return;
@@ -3805,14 +3814,13 @@ STOP THE FANCY
             Game.Earn.isAntiCheat = true;
         }
 
-        // 起動後8秒間はセーブデータの読み込み完了を待つ
-        if (Date.now() < readyTime) {
+        // ロード中・休止期間中は基準値を合わせるだけにする
+        if (Date.now() < pauseUntil) {
             safeCookies = Game.cookies;
             safeEarned = Game.cookiesEarned;
             return;
         }
 
-        // 8秒経過後、最初の1回だけ現在のクッキー数を正確な基準値としてセット
         if (safeCookies === null) {
             safeCookies = Game.cookies;
             safeEarned = Game.cookiesEarned;
@@ -3835,7 +3843,6 @@ STOP THE FANCY
     }, 300);
 })();
 </script>
-
 </html>
 <script src="my_mod.js"></script>
 
