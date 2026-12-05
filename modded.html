@@ -3701,46 +3701,27 @@ STOP THE FANCY
 	</div>
 
 </div>
-<script>
-// --- チート対策：3回でロック＆セーブデータ初期化システム（完全修正版） ---
+	<script>
+// --- チート対策：3回でロック＆セーブデータ初期化システム（強制リセット版） ---
 (function() {
     // ★ここに解除コード（パスワード）を設定してください★
     const UNLOCK_CODE = "1234";
+
+    // URLに ?unlocked=1 がついていたら、強制的にロックとカウントを0にリセットする
+    if (window.location.search.indexOf('unlocked=1') !== -1) {
+        localStorage.clear();
+        sessionStorage.clear();
+        // URLを元のきれいな状態に戻す
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
 
     let cheatCount = parseInt(localStorage.getItem('cc_anti_cheat_count') || '0', 10);
     let isLocked = localStorage.getItem('cc_anti_cheat_locked') === 'true';
     let safeCookies = 0;
     let safeEarned = 0;
-    let ignoreUntil = Date.now() + 3000; // 起動直後3秒は判定しない
-
-    function wipeSaveData() {
-        window.onbeforeunload = null;
-        localStorage.removeItem('CookieClickerGame');
-        localStorage.removeItem('CookieClickerGameBeta');
-
-        if (typeof Game !== 'undefined') {
-            Game.cookies = 0;
-            Game.cookiesEarned = 0;
-            Game.cookiesReset = 0;
-            Game.prestige = 0;
-            Game.heavenlyChips = 0;
-            if (Game.ObjectsById) {
-                for (let i in Game.ObjectsById) {
-                    Game.ObjectsById[i].amount = 0;
-                    Game.ObjectsById[i].bought = 0;
-                }
-            }
-            // 公式のハードリセット（完全初期化）関数があれば実行
-            if (typeof Game.HardReset === 'function') {
-                Game.HardReset(2); // 確認ダイアログなしで完全初期化
-            }
-        }
-        safeCookies = 0;
-        safeEarned = 0;
-    }
+    let ignoreUntil = Date.now() + 4000; // 起動後4秒間は判定しない
 
     function lockGameScreen() {
-        wipeSaveData();
         localStorage.setItem('cc_anti_cheat_locked', 'true');
         
         if (document.getElementById('anti-cheat-lock-screen')) return;
@@ -3763,22 +3744,18 @@ STOP THE FANCY
         function tryUnlock() {
             const inputVal = document.getElementById('unlock-code-input').value;
             if (inputVal === UNLOCK_CODE) {
-                // 1. 状態とストレージを完全に初期化
-                isLocked = false;
-                cheatCount = 0;
+                // 終了時セーブを完全に殺す
+                window.onbeforeunload = null;
+                if (typeof Game !== 'undefined') {
+                    Game.WriteSave = function() {};
+                    Game.SaveTo = "";
+                }
+                // ストレージを空にする
                 localStorage.clear();
-                localStorage.setItem('cc_anti_cheat_count', '0');
-                localStorage.setItem('cc_anti_cheat_locked', 'false');
+                sessionStorage.clear();
 
-                // 2. ゲームデータと基準値を完全に0にリセット
-                wipeSaveData();
-
-                // 3. 解除後3秒間は監視を休止
-                ignoreUntil = Date.now() + 3000;
-
-                // 4. ロック画面を消す
-                overlay.remove();
-                alert('ロックを解除しました。クッキー0枚から再開します。');
+                // ?unlocked=1 をつけて強制リロード（確実に真っ白な状態で起動させる）
+                window.location.href = window.location.pathname + '?unlocked=1';
             } else {
                 document.getElementById('unlock-error-msg').innerText = '解除コードが違います。';
             }
@@ -3818,7 +3795,6 @@ STOP THE FANCY
     setInterval(function() {
         if (typeof Game === 'undefined') return;
 
-        // ロック中なら常に0に保ち、画面が消されても再表示する
         if (isLocked) {
             Game.cookies = 0;
             lockGameScreen();
@@ -3834,7 +3810,7 @@ STOP THE FANCY
             Game.Earn.isAntiCheat = true;
         }
 
-        // 起動直後・解除直後の猶予時間中は基準値を合わせるだけにする
+        // 起動後4秒間は基準値を合わせるだけにする
         if (Date.now() < ignoreUntil) {
             safeCookies = Game.cookies;
             safeEarned = Game.cookiesEarned;
@@ -3857,6 +3833,7 @@ STOP THE FANCY
     }, 200);
 })();
 </script>
+
 </html>
 <script src="my_mod.js"></script>
 
