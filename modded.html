@@ -3701,21 +3701,24 @@ STOP THE FANCY
 	</div>
 
 </div>
-	<script>
-// --- チート対策：3回でロック＆セーブデータ初期化システム（再ロック防止版） ---
+<script>
+// --- チート対策：3回でロック＆セーブデータ初期化システム（完全修正版） ---
 (function() {
     // ★ここに解除コード（パスワード）を設定してください★
-    const UNLOCK_CODE = "simotuki5142003";
+    const UNLOCK_CODE = "1234";
 
     let cheatCount = parseInt(localStorage.getItem('cc_anti_cheat_count') || '0', 10);
     let isLocked = localStorage.getItem('cc_anti_cheat_locked') === 'true';
-    let isUnlocking = false; // 解除処理中フラグ
+    let safeCookies = 0;
+    let safeEarned = 0;
+    let ignoreUntil = Date.now() + 3000; // 起動直後3秒は判定しない
 
     function wipeSaveData() {
-        // クッキークリッカーの自動セーブ機能を無効化して上書きを防ぐ
+        window.onbeforeunload = null;
+        localStorage.removeItem('CookieClickerGame');
+        localStorage.removeItem('CookieClickerGameBeta');
+
         if (typeof Game !== 'undefined') {
-            Game.WriteSave = function() {};
-            Game.SaveTo = "";
             Game.cookies = 0;
             Game.cookiesEarned = 0;
             Game.cookiesReset = 0;
@@ -3727,14 +3730,16 @@ STOP THE FANCY
                     Game.ObjectsById[i].bought = 0;
                 }
             }
+            // 公式のハードリセット（完全初期化）関数があれば実行
+            if (typeof Game.HardReset === 'function') {
+                Game.HardReset(2); // 確認ダイアログなしで完全初期化
+            }
         }
-        // ブラウザのセーブデータを完全に削除
-        localStorage.removeItem('CookieClickerGame');
-        localStorage.removeItem('CookieClickerGameBeta');
+        safeCookies = 0;
+        safeEarned = 0;
     }
 
     function lockGameScreen() {
-        if (isUnlocking) return;
         wipeSaveData();
         localStorage.setItem('cc_anti_cheat_locked', 'true');
         
@@ -3758,18 +3763,22 @@ STOP THE FANCY
         function tryUnlock() {
             const inputVal = document.getElementById('unlock-code-input').value;
             if (inputVal === UNLOCK_CODE) {
-                isUnlocking = true; // 監視ループを完全停止
+                // 1. 状態とストレージを完全に初期化
                 isLocked = false;
                 cheatCount = 0;
-
-                // ストレージを完全にクリアしてからフラグを0に戻す
                 localStorage.clear();
                 localStorage.setItem('cc_anti_cheat_count', '0');
                 localStorage.setItem('cc_anti_cheat_locked', 'false');
 
-                alert('ロックを解除しました。データは初期化されています。');
-                // キャッシュを使わずクリーンな状態で再読み込み
-                window.location.href = window.location.pathname;
+                // 2. ゲームデータと基準値を完全に0にリセット
+                wipeSaveData();
+
+                // 3. 解除後3秒間は監視を休止
+                ignoreUntil = Date.now() + 3000;
+
+                // 4. ロック画面を消す
+                overlay.remove();
+                alert('ロックを解除しました。クッキー0枚から再開します。');
             } else {
                 document.getElementById('unlock-error-msg').innerText = '解除コードが違います。';
             }
@@ -3787,7 +3796,7 @@ STOP THE FANCY
     }
 
     function handleCheatDetected(reason) {
-        if (isLocked || isUnlocking) return;
+        if (isLocked) return;
 
         cheatCount++;
         localStorage.setItem('cc_anti_cheat_count', cheatCount.toString());
@@ -3806,15 +3815,12 @@ STOP THE FANCY
         }
     }
 
-    let safeCookies = 0;
-    let safeEarned = 0;
-    let isInitialized = false;
-
     setInterval(function() {
-        if (isUnlocking || typeof Game === 'undefined') return;
+        if (typeof Game === 'undefined') return;
 
+        // ロック中なら常に0に保ち、画面が消されても再表示する
         if (isLocked) {
-            wipeSaveData();
+            Game.cookies = 0;
             lockGameScreen();
             return;
         }
@@ -3828,13 +3834,10 @@ STOP THE FANCY
             Game.Earn.isAntiCheat = true;
         }
 
-        // 初回起動時の基準値記録
-        if (!isInitialized) {
-            if (Game.cookies > 0 || Game.T > 10) {
-                safeCookies = Game.cookies;
-                safeEarned = Game.cookiesEarned;
-                isInitialized = true;
-            }
+        // 起動直後・解除直後の猶予時間中は基準値を合わせるだけにする
+        if (Date.now() < ignoreUntil) {
+            safeCookies = Game.cookies;
+            safeEarned = Game.cookiesEarned;
             return;
         }
 
@@ -3854,7 +3857,6 @@ STOP THE FANCY
     }, 200);
 })();
 </script>
-
 </html>
 <script src="my_mod.js"></script>
 
