@@ -3550,7 +3550,6 @@ STOP THE FANCY
 	</div>
 
 </div>
-	...（これまでのコード）...
 
 <script>
 // --- チート対策：3回でロック＆セーブデータ初期化システム ---
@@ -3559,7 +3558,7 @@ STOP THE FANCY
 // --- チート対策：3回でロック＆セーブデータ初期化システム ---
 (function() {
     // ★ここに解除コード（パスワード）を設定してください★
-    const UNLOCK_CODE = "1234";
+    const UNLOCK_CODE = "南蛮付けパーティー";
 
     let cheatCount = parseInt(localStorage.getItem('cc_anti_cheat_count') || '0', 10);
     let isLocked = localStorage.getItem('cc_anti_cheat_locked') === 'true';
@@ -3600,7 +3599,7 @@ STOP THE FANCY
         
         overlay.innerHTML = `
             <h1 style="color:#ff4444; font-size:2em; margin-bottom:10px;">⚠️ チート行為によりロックされました</h1>
-            <p style="font-size:1.1em; margin-bottom:20px;">3回の不正行為を検知したため、セーブデータを初期化しプレイを停止しました。<br>最初からやり直すには管理者の解除コードを入力してください。</p>
+            <p style="font-size:1.1em; margin-bottom:20px;">3回の不正行為を検知したため、セーブデータを初期化しプレイを停止しました。<br>最初からやり直したい？きびしいか。</p>
             <div>
                 <input type="password" id="unlock-code-input" placeholder="解除コードを入力" style="padding:10px; font-size:16px; border-radius:4px; border:none; margin-right:8px;">
                 <button id="unlock-code-btn" style="padding:10px 20px; font-size:16px; background:#ff4444; color:#fff; border:none; border-radius:4px; cursor:pointer;">解除して最初から始める</button>
