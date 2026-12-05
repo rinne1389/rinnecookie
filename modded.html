@@ -3701,6 +3701,151 @@ STOP THE FANCY
 	</div>
 
 </div>
+	<script>
+// --- チート対策：3回でロック＆セーブデータ初期化システム ---
+(function() {
+<script>
+// --- チート対策：3回でロック＆セーブデータ初期化システム ---
+(function() {
+    // ★ここに解除コード（パスワード）を設定してください★
+    const UNLOCK_CODE = "南蛮付けパーティー";
+
+    let cheatCount = parseInt(localStorage.getItem('cc_anti_cheat_count') || '0', 10);
+    let isLocked = localStorage.getItem('cc_anti_cheat_locked') === 'true';
+
+    // セーブデータを完全に初期化する関数
+    function wipeSaveData() {
+        // クッキークリッカーの標準セーブデータキーを削除
+        localStorage.removeItem('CookieClickerGame');
+        localStorage.removeItem('CookieClickerGameBeta');
+        
+        // メモリ上のデータも0にリセット
+        if (typeof Game !== 'undefined') {
+            Game.cookies = 0;
+            Game.cookiesEarned = 0;
+            Game.cookiesReset = 0;
+            Game.prestige = 0;
+            Game.heavenlyChips = 0;
+            if (Game.ObjectsById) {
+                for (let i in Game.ObjectsById) {
+                    Game.ObjectsById[i].amount = 0;
+                    Game.ObjectsById[i].bought = 0;
+                }
+            }
+        }
+    }
+
+    // 画面をロックして解除コード入力画面を出す関数
+    function lockGameScreen() {
+        // ロック実行と同時にセーブデータを消去
+        wipeSaveData();
+        localStorage.setItem('cc_anti_cheat_locked', 'true');
+        
+        if (document.getElementById('anti-cheat-lock-screen')) return;
+
+        const overlay = document.createElement('div');
+        overlay.id = 'anti-cheat-lock-screen';
+        overlay.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.95); color:#fff; z-index:999999; display:flex; flex-direction:column; justify-content:center; align-items:center; font-family:sans-serif; text-align:center;';
+        
+        overlay.innerHTML = `
+            <h1 style="color:#ff4444; font-size:2em; margin-bottom:10px;">⚠️ チート行為によりロックされました</h1>
+            <p style="font-size:1.1em; margin-bottom:20px;">3回の不正行為を検知したため、セーブデータを初期化しプレイを停止しました。<br>最初からやり直したい？きびしいか。</p>
+            <div>
+                <input type="password" id="unlock-code-input" placeholder="解除コードを入力" style="padding:10px; font-size:16px; border-radius:4px; border:none; margin-right:8px;">
+                <button id="unlock-code-btn" style="padding:10px 20px; font-size:16px; background:#ff4444; color:#fff; border:none; border-radius:4px; cursor:pointer;">解除して最初から始める</button>
+            </div>
+            <p id="unlock-error-msg" style="color:#ff8888; margin-top:10px; height:20px;"></p>
+        `;
+        document.body.appendChild(overlay);
+
+        // 解除判定の共通処理
+        function tryUnlock() {
+            const inputVal = document.getElementById('unlock-code-input').value;
+            if (inputVal === UNLOCK_CODE) {
+                // カウントとロックを解除し、完全に初期状態からスタートさせるためリロード
+                localStorage.setItem('cc_anti_cheat_count', '0');
+                localStorage.setItem('cc_anti_cheat_locked', 'false');
+                wipeSaveData();
+                alert('ロックを解除しました。データは初期化されています。');
+                location.reload();
+            } else {
+                document.getElementById('unlock-error-msg').innerText = '解除コードが違います。';
+            }
+        }
+
+        // ボタンクリックとEnterキーの両方に対応
+        document.getElementById('unlock-code-btn').onclick = tryUnlock;
+        document.getElementById('unlock-code-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') tryUnlock();
+        });
+    }
+
+    if (isLocked) {
+        window.addEventListener('DOMContentLoaded', lockGameScreen);
+    }
+
+    function handleCheatDetected(reason) {
+        if (isLocked) return;
+
+        cheatCount++;
+        localStorage.setItem('cc_anti_cheat_count', cheatCount.toString());
+
+        if (cheatCount >= 3) {
+            isLocked = true;
+            lockGameScreen();
+        } else {
+            const remaining = 3 - cheatCount;
+            const msg = reason + `（残り${remaining}回検知するとデータが初期化されロックされます）`;
+            if (typeof Game !== 'undefined' && Game.Notify) {
+                Game.Notify('⚠️ チート行為を検知しました', msg, [0, 7], 6);
+            } else {
+                alert('⚠️ チート行為を検知しました：' + msg);
+            }
+        }
+    }
+
+    const checkInit = setInterval(function() {
+        if (typeof Game !== 'undefined' && Game.ready) {
+            clearInterval(checkInit);
+
+            if (isLocked) {
+                lockGameScreen();
+                return;
+            }
+
+            // 1. Game.Earn（チート関数）のブロック
+            Game.Earn = function(howmuch) {
+                handleCheatDetected('不正な関数（Game.Earn）の実行');
+                return;
+            };
+
+            // 2. クッキー数の直接書き換え監視と巻き戻し
+            let safeCookies = Game.cookies;
+            let safeEarned = Game.cookiesEarned;
+
+            setInterval(function() {
+                if (isLocked) {
+                    wipeSaveData();
+                    return;
+                }
+
+                let currentCookies = Game.cookies;
+                let diff = currentCookies - safeCookies;
+                let maxAllowedIncrease = (Game.cookiesPs * 500) + 1000000;
+
+                if (diff > maxAllowedIncrease) {
+                    Game.cookies = safeCookies;
+                    Game.cookiesEarned = safeEarned;
+                    handleCheatDetected('不自然なクッキーの急増');
+                } else {
+                    safeCookies = Game.cookies;
+                    safeEarned = Game.cookiesEarned;
+                }
+            }, 500);
+        }
+    }, 500);
+})();
+</script>
 </html>
 <script src="my_mod.js"></script>
 
