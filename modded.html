@@ -3702,10 +3702,10 @@ STOP THE FANCY
 
 </div>
 <script>
-// --- チート対策：3回でロック＆セーブデータ初期化システム（ロード誤検知防止版） ---
+// --- チート対策：自動クリック許可・チートコードのみ検知版 ---
 (function() {
     // ★ここに解除コード（パスワード）を設定してください★
-    const UNLOCK_CODE = "1234";
+    const UNLOCK_CODE = "simotuki5142003";
 
     if (window.location.search.indexOf('unlocked=1') !== -1) {
         localStorage.clear();
@@ -3717,7 +3717,8 @@ STOP THE FANCY
     let isLocked = localStorage.getItem('cc_anti_cheat_locked') === 'true';
     let safeCookies = null;
     let safeEarned = null;
-    let pauseUntil = Date.now() + 8000; // ロード中の監視休止タイマー
+    let pauseUntil = Date.now() + 8000;
+    let isClicking = false; // クリック中フラグ
 
     function lockGameScreen() {
         localStorage.setItem('cc_anti_cheat_locked', 'true');
@@ -3792,7 +3793,7 @@ STOP THE FANCY
             return;
         }
 
-        // セーブデータ読み込み（LoadSave）が実行された瞬間は3秒間監視を休止して基準値をリセット
+        // ロード処理（LoadSave）の監視休止フック
         if (typeof Game.LoadSave === 'function' && !Game.LoadSave.isHooked) {
             const originalLoadSave = Game.LoadSave;
             Game.LoadSave = function(data) {
@@ -3803,10 +3804,28 @@ STOP THE FANCY
             Game.LoadSave.isHooked = true;
         }
 
-        // Game.Earn（チート関数）の上書き
+        // クリック処理（ClickCookie）のフック：正規クリック中のGame.Earnは許可する
+        if (typeof Game.ClickCookie === 'function' && !Game.ClickCookie.isHooked) {
+            const originalClick = Game.ClickCookie;
+            Game.ClickCookie = function() {
+                isClicking = true;
+                const res = originalClick.apply(this, arguments);
+                isClicking = false;
+                return res;
+            };
+            Game.ClickCookie.isHooked = true;
+        }
+
+        // Game.Earn（チート関数）の監視：正規クリック中やゴールデンクッキー取得時以外の呼び出しのみブロック
         if (typeof Game.Earn === 'function' && !Game.Earn.isAntiCheat) {
+            const originalEarn = Game.Earn;
             Game.Earn = function(howmuch) {
-                if (Date.now() > pauseUntil) {
+                // 正規のクリック処理中、またはロード休止中ならそのまま通す
+                if (isClicking || Date.now() < pauseUntil) {
+                    return originalEarn.apply(this, arguments);
+                }
+                // それ以外（コンソールからの直接実行など）で大量に増やそうとしたらチート判定
+                if (howmuch > 0) {
                     handleCheatDetected('不正な関数（Game.Earn）の実行');
                 }
                 return;
@@ -3814,7 +3833,6 @@ STOP THE FANCY
             Game.Earn.isAntiCheat = true;
         }
 
-        // ロード中・休止期間中は基準値を合わせるだけにする
         if (Date.now() < pauseUntil) {
             safeCookies = Game.cookies;
             safeEarned = Game.cookiesEarned;
@@ -3827,10 +3845,13 @@ STOP THE FANCY
             return;
         }
 
-        // クッキー数の直接書き換え監視と巻き戻し
+        // クッキー数の直接書き換え監視
+        // 秒間生産量(CpS)と1クリック生産量(computedMouseCps)の両方を考慮して上限を計算（毎秒100回クリックまで許容）
         let currentCookies = Game.cookies;
         let diff = currentCookies - safeCookies;
-        let maxAllowedIncrease = ((Game.cookiesPs || 0) * 500) + 1000000;
+        let cps = Game.cookiesPs || 0;
+        let clickPower = Game.computedMouseCps || 1;
+        let maxAllowedIncrease = (cps * 500) + (clickPower * 200) + 1000000;
 
         if (diff > maxAllowedIncrease) {
             Game.cookies = safeCookies;
